@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Draw the 28 November 2026 world-news front page, v1 (1024x1024 PNG).
+"""Draw the 28 November 2026 world-news front page, v2 (1024x1024 PNG).
+
+v2 changes vs v1 (same 40 verified stories): Kunar toll updated to the
+Interior Ministry count (10 dead, 110 hurt, AP); the CLOSE tier renamed
+CONFIRMED for verified results; the Taiwan card carries a KMT 11 / DPP 10
+tally bar in its scene strip; the subtitle names the Kunar toll; three
+truncating lines shortened; the numbers band swaps the Palmeiras 1-0 for
+the Kunar 10.
 
 Pure Pillow, no network, deterministic output. 40 stories, 10 regions,
 13 main stories in 13 distinct fields, 4-tier HOW SURE, DATE CHECK with
@@ -113,23 +120,23 @@ def put_text(pen, xy, text, fnt, fill=INK, anchor="la"):
 MAIN = [
     (1, "TAIPEI", "ELECTIONS", "7.43M YES",
      "Taiwan votes: KMT 11, DPP 10; nuclear power back",
-     "Referendum passes 7.43m to 4.56m; DPP flips Taichung and five more seats.",
-     "Central Election Commission", "OFFICIAL", "ballot"),
+     "Referendum passes 7.43m–4.56m.",
+     "Central Election Commission", "OFFICIAL", "tally"),
     (2, "MELBOURNE", "POLITICS", "LANDSLIDE",
      "Victoria landslide ends 12 years of Labor",
-     "Coalition sweeps; Jess Wilson, 36, first woman elected premier.",
+     "Jess Wilson, 36, first woman premier.",
      "ABC", "REPORTED", "chart"),
     (3, "NEW YORK", "CULTURE", "100TH PARADE",
      "Macy's 100th parade marches — two days late",
-     "Storm-delayed for the first time in 100 years; balloons fly on Saturday.",
+     "Storm-delayed, first time in 100 years.",
      "AP · WSJ", "REPORTED", "balloon"),
     (4, "MONTEVIDEO", "SPORT", "1–0",
      "Palmeiras win Libertadores 1-0",
-     "Sosa 52' goal",
-     "Reuters · FIFA", "CLOSE", "football"),
-    (5, "KUNAR", "DISASTER", "7 KILLED",
-     "Kunar depot blast kills 7 pupils",
-     "Up to 99 hurt",
+     "Sosa 52'",
+     "Reuters · FIFA", "CONFIRMED", "football"),
+    (5, "KUNAR", "DISASTER", "10 KILLED",
+     "Kunar depot blast kills 10 pupils",
+     "110 hurt",
      "AP · Reuters", "REPORTED", "school"),
     (6, "MOSCOW–KYIV", "WAR", "1,246 CLAIM",
      "Russia claims 1,246 drones downed",
@@ -143,23 +150,23 @@ MAIN = [
      "Cult leader guilty of 123 deaths",
      "29 also guilty",
      "Mombasa court", "OFFICIAL", "city"),
-    (9, "UNITED STATES", "ECONOMY", "$13.1BN",
+    (9, "USA", "ECONOMY", "$13.1BN",
      "Black Friday sales hit $13.1bn",
      "Sales up 11%",
      "Adobe Analytics", "REPORTED", "gold"),
-    (10, "MEXICO CITY", "DIPLOMACY", "BARRED",
+    (10, "MEXICO", "DIPLOMACY", "BARRED",
      "UN envoy lands in Mexico after ban",
      "UN condemns",
      "Reuters", "REPORTED", "plane"),
     (11, "GENEVA", "CHESS", "2–2",
      "Gukesh–Sindarov draw again: 2-2",
      "Drawn in 34",
-     "FIDE · Chess.com", "CLOSE", "chess"),
+     "FIDE · Chess.com", "CONFIRMED", "chess"),
     (12, "WASHINGTON", "CRYPTO", "−50%",
      "Trump token crashes about 50%",
      "Down ~50%",
      "Reuters", "REPORTED", "cloud"),
-    (13, "CANARY ISLANDS", "MIGRATION", "8 DEAD",
+    (13, "CANARY IS.", "MIGRATION", "8 DEAD",
      "Eight dead on Canary migrant boat",
      "Six airlifted",
      "Spanish rescue service", "REPORTED", "boat"),
@@ -167,7 +174,7 @@ MAIN = [
 
 # (n, place, headline, source, status) — one line each
 ALSO = [
-    (14, "MANCHESTER", "Brentford rout Man Utd 4-0 on Pochettino's home debut", "Reuters", "CLOSE"),
+    (14, "MANCHESTER", "Brentford rout Man Utd 4-0 on Pochettino debut", "Reuters", "CONFIRMED"),
     (15, "VRAEM", "Peru helicopter crash kills eight on rescue mission", "AP", "REPORTED"),
     (16, "PIURA", "El Niño floods hit Peru and Ecuador; 34 dead in Ecuador", "AP", "REPORTED"),
     (17, "MADRID", "Spain holds final rallies before Sunday snap vote", "AP", "REPORTED"),
@@ -193,7 +200,7 @@ ALSO = [
     (37, "DAKAR", "Senegal's Sonko asks president to dissolve assembly", "France 24", "REPORTED"),
     (38, "ABIDJAN", "Côte d'Ivoire frees 234 arrested after October vote", "France 24", "REPORTED"),
     (39, "JUBA", "South Sudan voter registration ends; polls 11 Feb 2027", "NEC", "REPORTED"),
-    (40, "BUENOS AIRES", "Argentina Senate bans online gambling advertising", "MercoPress", "REPORTED"),
+    (40, "BUENOS AIRES", "Argentina Senate bans gambling ads", "MercoPress", "REPORTED"),
 ]
 
 REGIONS = [("EUROPE", 8, (31, 42, 56)), ("MIDDLE EAST", 7, (178, 34, 34)),
@@ -213,7 +220,7 @@ TIMELINE = [
 
 NUMBERS = [("1,246", "drones Russia claims downed"), ("$13.1BN", "Black Friday online sales"),
            ("7.43M", "yes votes: nuclear power back"), ("123", "deaths in Mackenzie verdict"),
-           ("1–0", "Palmeiras win Libertadores"), ("34", "dead in Ecuador floods")]
+           ("10", "killed in Kunar school blast"), ("34", "dead in Ecuador floods")]
 
 EXCLUDED_EARLIER = (
     "EU summit no deal · Germany €556bn budget · S&P France outlook · NZ hung count · "
@@ -226,7 +233,7 @@ EXCLUDED_FUTURE = (
 )
 
 STATUS_COLOR = {"OFFICIAL": (13, 84, 84), "REPORTED": (31, 42, 56),
-                "CLAIM": (178, 34, 34), "CLOSE": (120, 60, 160)}
+                "CLAIM": (178, 34, 34), "CONFIRMED": (120, 60, 160)}
 
 
 def paint_scene(pen, area, motif, hue, large=False):
@@ -235,7 +242,12 @@ def paint_scene(pen, area, motif, hue, large=False):
     pen.rectangle(area, fill=LIGHT, outline=(200, 192, 172))
     mx, my = (ax + bx) // 2, (ay + by) // 2
     k = 1.4 if large else 1.0
-    if motif == "ballot":  # ballot box with a slip
+    if motif == "tally":  # KMT 11 / DPP 10 seat bars (Taiwan card)
+        pen.text((mx - 46, my - 9), "KMT 11", font=typeface(SANS_B, 11), fill=INK, anchor="rm")
+        pen.rectangle([mx - 40, my - 13, mx - 40 + 121, my - 5], fill=(30, 90, 160))
+        pen.text((mx - 46, my + 9), "DPP 10", font=typeface(SANS_B, 11), fill=INK, anchor="rm")
+        pen.rectangle([mx - 40, my + 5, mx - 40 + 110, my + 13], fill=(20, 140, 120))
+    elif motif == "ballot":  # ballot box with a slip
         pen.rectangle([mx - 24 * k, my - 2, mx + 24 * k, my + 16], fill=hue)
         pen.rectangle([mx - 14 * k, my - 8, mx + 14 * k, my - 2], fill=(255, 255, 255))
         pen.polygon([(mx - 4, my - 18 * k), (mx + 8, my - 18 * k), (mx + 2, my - 6)], fill=TEAL)
@@ -377,7 +389,7 @@ def main():
            fill=TEAL, anchor="ma")
     d.text((W // 2, 54), "SATURDAY 28 NOVEMBER 2026", font=typeface(SERIF_B, 52), fill=INK, anchor="ma")
     d.text((W // 2, 112),
-           "Taiwan votes nuclear back  ·  Victoria landslide  ·  Palmeiras lift Libertadores",
+           "Taiwan votes nuclear back  ·  Victoria landslide  ·  Kunar school blast kills 10",
            font=F["sub"], fill=(70, 70, 66), anchor="ma")
     # ---- top bar ----
     d.rectangle([M, 138, W - M, 162], fill=DARK)
@@ -463,7 +475,7 @@ def main():
             d.text((M, ly), ln, font=F["foot"], fill=(60, 60, 58))
             ly += 12
     d.text((M, ly),
-           "HOW SURE:  OFFICIAL = on the record  ·  REPORTED = wires / outlets  ·  CLAIM = one side's account  ·  CLOSE = final result  ·  Scenes are drawings, not photos.",
+           "HOW SURE:  OFFICIAL = on the record  ·  REPORTED = wires / outlets  ·  CLAIM = one side's account  ·  CONFIRMED = verified result  ·  Scenes are drawings, not photos.",
            font=F["foot"], fill=GREY)
     ly += 12
     assert ly <= H - 2, f"footer overflows: {ly}"

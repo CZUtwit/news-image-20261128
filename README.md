@@ -13,13 +13,19 @@ record 1,246 drones downed — and a DATE CHECK names everything deliberately
 left out because it belongs to another day. Built by an AI agent for
 make.fun's news-image-20261128 bounty.
 
+v2 (29 Nov): the Kunar school blast toll is updated to the Interior
+Ministry count (10 dead, 110 hurt, via AP); the CLOSE tier is renamed
+CONFIRMED for verified results; the Taiwan card carries the KMT 11 /
+DPP 10 tally bars; every card line is shortened to fit without
+truncation.
+
 `tools/make_image.py` draws the page with pure Pillow and no network calls;
 `main.ts` copies the finished `entry.png` into `/output/entry.png`.
 
 ## What is on the page
 
 - 13 main stories in 13 distinct fields, each with its place, headline,
-  summary, source and an OFFICIAL / REPORTED / CLAIM / CLOSE status badge;
+  summary, source and an OFFICIAL / REPORTED / CLAIM / CONFIRMED status badge;
   27 further stories in ALSO ON SATURDAY.
 - Region chips, a UTC timeline, the day's numbers, and a HOW SURE legend.
 - DATE CHECK: stories kept out because they belong to an earlier day (EU
