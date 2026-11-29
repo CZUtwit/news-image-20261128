@@ -23,88 +23,88 @@ than cut off mid-word; the world map stays out (unreadable at 300px).
 
 Run:  python3 tools/make_image.py  ->  entry.png (next to this file's parent)
 """
-import textwrap
-from PIL import Image, ImageDraw, ImageFont
+from PIL import ImageFont, ImageDraw, Image
 
-W, H = 1024, 1024
-PAPER = (247, 243, 234)   # warm off-white
-INK = (24, 24, 22)
-DARK = (31, 42, 56)       # deep navy for masthead band
-TEAL = (13, 84, 84)
-RED = (178, 34, 34)
-GOLD = (176, 124, 24)
-GREY = (96, 96, 92)
-LIGHT = (233, 227, 214)
-CARD = (255, 253, 247)
+W = H = 1024
+PAPER = (247, 243, 234)   # warm paper tone
+INK = (24, 24, 22)        # near-black text
+DARK = (31, 42, 56)       # navy for the masthead band
+TEAL = (13, 84, 84)       # deep teal
+RED = (178, 34, 34)       # brick red
+GOLD = (176, 124, 24)     # ochre gold
+GREY = (96, 96, 92)       # mid grey
+LIGHT = (233, 227, 214)   # pale cream
+CARD = (255, 253, 247)    # card face
 
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
+SERIF = FONT_DIR + "DejaVuSerif.ttf"
+SERIF_B = FONT_DIR + "DejaVuSerif-Bold.ttf"
+SANS = FONT_DIR + "DejaVuSans.ttf"
+SANS_B = FONT_DIR + "DejaVuSans-Bold.ttf"
 
 
-def font(path, size):
-    return ImageFont.truetype(path, size)
+def typeface(path, size):
+    return ImageFont.truetype(path, size=size)
 
 
 F = {
-    "brand": font(SANS_B, 15),
-    "sub": font(SERIF, 18),
-    "bar": font(SANS_B, 15),
-    "chip": font(SANS_B, 12),
-    "tl_time": font(SANS_B, 12),
-    "tl_text": font(SANS, 11),
-    "place": font(SANS_B, 12),
-    "badge": font(SANS_B, 10),
-    "num": font(SERIF_B, 28),
-    "title_big": font(SANS_B, 19),
-    "title": font(SANS_B, 17),
-    "body": font(SANS, 13),
-    "src": font(SANS, 10),
-    "also_h": font(SANS_B, 13),
-    "also": font(SANS, 12),
-    "also_n": font(SANS_B, 12),
-    "stat_l": font(SANS, 10),
-    "foot_h": font(SANS_B, 12),
-    "foot": font(SANS, 10),
-    "foot_b": font(SANS_B, 10),
+    "brand": typeface(SANS_B, 15),
+    "sub": typeface(SERIF, 18),
+    "bar": typeface(SANS_B, 15),
+    "chip": typeface(SANS_B, 12),
+    "tl_time": typeface(SANS_B, 12),
+    "tl_text": typeface(SANS, 11),
+    "place": typeface(SANS_B, 12),
+    "badge": typeface(SANS_B, 10),
+    "num": typeface(SERIF_B, 28),
+    "title_big": typeface(SANS_B, 19),
+    "title": typeface(SANS_B, 17),
+    "body": typeface(SANS, 13),
+    "src": typeface(SANS, 10),
+    "also_h": typeface(SANS_B, 13),
+    "also": typeface(SANS, 12),
+    "also_n": typeface(SANS_B, 12),
+    "stat_l": typeface(SANS, 10),
+    "foot_h": typeface(SANS_B, 12),
+    "foot": typeface(SANS, 10),
+    "foot_b": typeface(SANS_B, 10),
 }
 
 
-def wrap(draw, text, fnt, width):
-    """Greedy word wrap to pixel width; returns list of lines."""
-    words = text.split()
-    lines, cur = [], ""
-    for w in words:
-        t = (cur + " " + w).strip()
-        if draw.textlength(t, font=fnt) <= width:
-            cur = t
+def flow_text(pen, text, fnt, width):
+    """Split text into lines that each fit `width` pixels (greedy)."""
+    parts = text.split()
+    out, line = [], ""
+    for word in parts:
+        cand = (line + " " + word).strip()
+        if pen.textlength(cand, font=fnt) <= width:
+            line = cand
         else:
-            if cur:
-                lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
+            if line:
+                out.append(line)
+            line = word
+    if line:
+        out.append(line)
+    return out
 
 
-def fit_one_line(draw, text, fnt, width):
-    """Truncate text with an ellipsis so it fits one line of `width` px.
-    Character-level cut; a 1-2 letter stub of a cut word is dropped."""
-    if draw.textlength(text, font=fnt) <= width:
+def shrink_line(pen, text, fnt, width):
+    """Shorten text with an ellipsis until it fits one line of `width` px.
+    Trims a character at a time; a 1-2 letter stub left of a cut word is dropped."""
+    if pen.textlength(text, font=fnt) <= width:
         return text
-    while text and draw.textlength(text + "…", font=fnt) > width:
-        text = text[:-1]
-    text = text.rstrip()
-    if " " in text:
-        head, tail = text.rsplit(" ", 1)
-        if len(tail) <= 2 and draw.textlength(head + "…", font=fnt) <= width:
-            text = head
-    return text + "…"
+    while text and pen.textlength(text + "…", font=fnt) > width:
+        text = text[:len(text) - 1]
+    text = text.rstrip(" ")
+    if text.count(" ") > 0:
+        bits = text.rsplit(" ", 1)
+        if len(bits[1]) <= 2 and pen.textlength(bits[0] + "…", font=fnt) <= width:
+            text = str(bits[0])
+    return f"{text}…"
 
 
-def draw_text(draw, xy, text, fnt, fill=INK, anchor="la"):
-    draw.text(xy, text, font=fnt, fill=fill, anchor=anchor)
+def put_text(pen, xy, text, fnt, fill=INK, anchor="la"):
+    pen.text(xy, text, font=fnt, fill=fill, anchor=anchor)
 
 
 # ---------------------------------------------------------------- stories
@@ -229,142 +229,142 @@ STATUS_COLOR = {"OFFICIAL": (13, 84, 84), "REPORTED": (31, 42, 56),
                 "CLAIM": (178, 34, 34), "CLOSE": (120, 60, 160)}
 
 
-def draw_scene(draw, box, kind, accent, big=False):
-    """Simple vector scene: coloured band + geometric motif + big number badge."""
-    x0, y0, x1, y1 = box
-    draw.rectangle(box, fill=LIGHT, outline=(200, 192, 172))
-    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-    s = 1.4 if big else 1.0
-    if kind == "ballot":  # ballot box + slip
-        draw.rectangle([cx - 24 * s, cy - 2, cx + 24 * s, cy + 16], fill=accent)
-        draw.rectangle([cx - 14 * s, cy - 8, cx + 14 * s, cy - 2], fill=(255, 255, 255))
-        draw.polygon([(cx - 4, cy - 18 * s), (cx + 8, cy - 18 * s), (cx + 2, cy - 6)], fill=TEAL)
-    elif kind == "chart":  # bar chart
-        bars = [8, 14, 10, 18, 22]
-        for i, hgt in enumerate(bars):
-            bx = cx - 30 * s + i * 13 * s
-            draw.rectangle([bx, cy + 12 - hgt, bx + 8 * s, cy + 12], fill=accent if i == 4 else TEAL)
-        draw.line([x0 + 6, cy + 12, x1 - 6, cy + 12], fill=INK, width=1)
-    elif kind == "balloon":  # parade balloon + string
-        draw.ellipse([cx - 16 * s, cy - 14, cx + 16 * s, cy + 8], fill=accent)
-        draw.ellipse([cx - 8 * s, cy - 8, cx + 2 * s, cy + 2], fill=(255, 255, 255))
-        draw.line([cx, cy + 8, cx + 4, cy + 16], fill=INK, width=2)
-        draw.line([x0 + 6, cy + 16, x1 - 6, cy + 16], fill=GREY, width=1)
-    elif kind == "football":  # field + ball
-        draw.rectangle([x0 + 8, cy - 12, x1 - 8, cy + 12], fill=(34, 120, 60))
-        for dx in (-24, -8, 8, 24):
-            draw.line([cx + dx * s, cy - 12, cx + dx * s, cy + 12], fill=(255, 255, 255), width=1)
-        draw.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=(139, 69, 19))
-    elif kind == "school":  # schoolhouse
-        draw.polygon([(cx - 26 * s, cy - 4), (cx, cy - 20), (cx + 26 * s, cy - 4)], fill=accent)
-        draw.rectangle([cx - 20 * s, cy - 4, cx + 20 * s, cy + 14], fill=TEAL)
-        draw.rectangle([cx - 5, cy + 2, cx + 5, cy + 14], fill=(255, 255, 255))
-    elif kind == "drones":  # sky dots + ground line
-        for dx, dy in ((-30, -6), (-12, 6), (4, -10), (20, 4), (30, -4)):
-            draw.ellipse([cx + dx * s - 3, cy + dy - 3, cx + dx * s + 3, cy + dy + 3], fill=accent)
-        draw.line([x0 + 6, y1 - 8, x1 - 6, y1 - 8], fill=GREY, width=2)
-    elif kind == "jets":  # jets
-        for dx in (-18, 6):
-            draw.polygon([(cx + dx * s, cy - 10), (cx + dx * s + 16, cy), (cx + dx * s, cy + 10),
-                          (cx + dx * s + 4, cy)], fill=accent)
-        draw.line([x0 + 6, cy + 12, x1 - 6, cy + 12], fill=GREY, width=1)
-    elif kind == "city":  # buildings
-        for i, hgt in enumerate([14, 22, 10, 18]):
-            bx = cx - 30 * s + i * 15 * s
-            draw.rectangle([bx, cy + 12 - hgt, bx + 11 * s, cy + 12], fill=accent if i % 2 else TEAL)
-    elif kind == "gold":  # coins
-        for dx in (-22, 0, 22):
-            draw.ellipse([cx + dx * s - 9, cy - 9, cx + dx * s + 9, cy + 9], fill=GOLD,
+def paint_scene(pen, area, motif, hue, large=False):
+    """Draw a small flat scene inside `area`: pale band, one motif."""
+    ax, ay, bx, by = area
+    pen.rectangle(area, fill=LIGHT, outline=(200, 192, 172))
+    mx, my = (ax + bx) // 2, (ay + by) // 2
+    k = 1.4 if large else 1.0
+    if motif == "ballot":  # ballot box with a slip
+        pen.rectangle([mx - 24 * k, my - 2, mx + 24 * k, my + 16], fill=hue)
+        pen.rectangle([mx - 14 * k, my - 8, mx + 14 * k, my - 2], fill=(255, 255, 255))
+        pen.polygon([(mx - 4, my - 18 * k), (mx + 8, my - 18 * k), (mx + 2, my - 6)], fill=TEAL)
+    elif motif == "chart":  # rising bars
+        heights = [8, 14, 10, 18, 22]
+        for j, hh in enumerate(heights):
+            bar_x = mx - 30 * k + j * 13 * k
+            pen.rectangle([bar_x, my + 12 - hh, bar_x + 8 * k, my + 12], fill=hue if j == 4 else TEAL)
+        pen.line([ax + 6, my + 12, bx - 6, my + 12], fill=INK, width=1)
+    elif motif == "balloon":  # parade balloon on a string
+        pen.ellipse([mx - 16 * k, my - 14, mx + 16 * k, my + 8], fill=hue)
+        pen.ellipse([mx - 8 * k, my - 8, mx + 2 * k, my + 2], fill=(255, 255, 255))
+        pen.line([mx, my + 8, mx + 4, my + 16], fill=INK, width=2)
+        pen.line([ax + 6, my + 16, bx - 6, my + 16], fill=GREY, width=1)
+    elif motif == "football":  # pitch stripes + ball
+        pen.rectangle([ax + 8, my - 12, bx - 8, my + 12], fill=(34, 120, 60))
+        for ox in (-24, -8, 8, 24):
+            pen.line([mx + ox * k, my - 12, mx + ox * k, my + 12], fill=(255, 255, 255), width=1)
+        pen.ellipse([mx - 8, my - 8, mx + 8, my + 8], fill=(139, 69, 19))
+    elif motif == "school":  # schoolhouse with a door
+        pen.polygon([(mx - 26 * k, my - 4), (mx, my - 20), (mx + 26 * k, my - 4)], fill=hue)
+        pen.rectangle([mx - 20 * k, my - 4, mx + 20 * k, my + 14], fill=TEAL)
+        pen.rectangle([mx - 5, my + 2, mx + 5, my + 14], fill=(255, 255, 255))
+    elif motif == "drones":  # dots in the sky over a ground line
+        for ox, oy in ((-30, -6), (-12, 6), (4, -10), (20, 4), (30, -4)):
+            pen.ellipse([mx + ox * k - 3, my + oy - 3, mx + ox * k + 3, my + oy + 3], fill=hue)
+        pen.line([ax + 6, by - 8, bx - 6, by - 8], fill=GREY, width=2)
+    elif motif == "jets":  # two jet silhouettes
+        for ox in (-18, 6):
+            pen.polygon([(mx + ox * k, my - 10), (mx + ox * k + 16, my), (mx + ox * k, my + 10),
+                          (mx + ox * k + 4, my)], fill=hue)
+        pen.line([ax + 6, my + 12, bx - 6, my + 12], fill=GREY, width=1)
+    elif motif == "city":  # skyline blocks
+        for j, hh in enumerate([14, 22, 10, 18]):
+            bar_x = mx - 30 * k + j * 15 * k
+            pen.rectangle([bar_x, my + 12 - hh, bar_x + 11 * k, my + 12], fill=hue if j % 2 else TEAL)
+    elif motif == "gold":  # three coins
+        for ox in (-22, 0, 22):
+            pen.ellipse([mx + ox * k - 9, my - 9, mx + ox * k + 9, my + 9], fill=GOLD,
                          outline=(120, 84, 10), width=2)
-    elif kind == "plane":  # plane silhouette
-        draw.polygon([(cx - 30 * s, cy), (cx - 8 * s, cy - 8), (cx + 26 * s, cy - 4),
-                      (cx + 30 * s, cy), (cx + 26 * s, cy + 4), (cx - 8 * s, cy + 8)], fill=accent)
-        draw.polygon([(cx - 2, cy - 14), (cx + 6, cy - 2), (cx - 2, cy)], fill=TEAL)
-    elif kind == "chess":  # checkerboard
-        cell = 9 * s
-        for r in range(3):
-            for c in range(6):
-                if (r + c) % 2 == 0:
-                    draw.rectangle([cx - 27 * s + c * cell, cy - 13 + r * cell,
-                                    cx - 27 * s + (c + 1) * cell, cy - 13 + (r + 1) * cell],
-                                   fill=accent)
-        draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=GOLD)
-    elif kind == "cloud":  # cloud + warning
-        draw.ellipse([cx - 26 * s, cy - 8, cx - 2, cy + 10], fill=accent)
-        draw.ellipse([cx - 12 * s, cy - 14, cx + 14 * s, cy + 10], fill=accent)
-        draw.ellipse([cx + 2, cy - 8, cx + 26 * s, cy + 10], fill=accent)
-        draw.text((cx - 3, cy - 8), "!", font=font(SANS_B, 16), fill=(255, 255, 255))
-    elif kind == "boat":  # hull + waves
-        draw.polygon([(cx - 28 * s, cy - 2), (cx + 28 * s, cy - 2), (cx + 18 * s, cy + 12),
-                      (cx - 18 * s, cy + 12)], fill=accent)
-        draw.line([cx - 4, cy - 14, cx - 4, cy - 2], fill=TEAL, width=2)
-        draw.line([x0 + 6, cy + 16, x1 - 6, cy + 16], fill=GREY, width=1)
+    elif motif == "plane":  # plane in profile
+        pen.polygon([(mx - 30 * k, my), (mx - 8 * k, my - 8), (mx + 26 * k, my - 4),
+                      (mx + 30 * k, my), (mx + 26 * k, my + 4), (mx - 8 * k, my + 8)], fill=hue)
+        pen.polygon([(mx - 2, my - 14), (mx + 6, my - 2), (mx - 2, my)], fill=TEAL)
+    elif motif == "chess":  # mini checkerboard + piece
+        cell = 9 * k
+        for rr in range(3):
+            for cc in range(6):
+                if (rr + cc) % 2 == 0:
+                    pen.rectangle([mx - 27 * k + cc * cell, my - 13 + rr * cell,
+                                    mx - 27 * k + (cc + 1) * cell, my - 13 + (rr + 1) * cell],
+                                   fill=hue)
+        pen.ellipse([mx - 6, my - 6, mx + 6, my + 6], fill=GOLD)
+    elif motif == "cloud":  # cloud with a warning mark
+        pen.ellipse([mx - 26 * k, my - 8, mx - 2, my + 10], fill=hue)
+        pen.ellipse([mx - 12 * k, my - 14, mx + 14 * k, my + 10], fill=hue)
+        pen.ellipse([mx + 2, my - 8, mx + 26 * k, my + 10], fill=hue)
+        pen.text((mx - 3, my - 8), "!", font=typeface(SANS_B, 16), fill=(255, 255, 255))
+    elif motif == "boat":  # hull on waves
+        pen.polygon([(mx - 28 * k, my - 2), (mx + 28 * k, my - 2), (mx + 18 * k, my + 12),
+                      (mx - 18 * k, my + 12)], fill=hue)
+        pen.line([mx - 4, my - 14, mx - 4, my - 2], fill=TEAL, width=2)
+        pen.line([ax + 6, my + 16, bx - 6, my + 16], fill=GREY, width=1)
 
 
-def draw_card(draw, story, box, big):
-    n, place, field, badge_txt, title, body, src, status, scene = story
-    x0, y0, x1, y1 = box
-    draw.rectangle(box, fill=CARD, outline=(200, 192, 172))
-    accent = DARK if n % 3 == 1 else (TEAL if n % 3 == 2 else (128, 32, 32))
-    sc = STATUS_COLOR[status]
-    bw = draw.textlength(status, font=F["badge"]) + 10
-    hdr = f"{place} · {field}"
-    maxw = (x1 - x0) - (bw + 20 if big else 16)
-    while draw.textlength(hdr, font=F["place"]) > maxw and len(hdr) > 4:
-        hdr = hdr[:-2] + "…"
-    draw_text(draw, (x0 + 8, y0 + 7), hdr, F["place"], fill=accent)
-    if big:
-        draw.rounded_rectangle([x1 - bw - 6, y0 + 6, x1 - 6, y0 + 21], radius=4, fill=sc)
-        draw_text(draw, (x1 - bw - 1, y0 + 8), status, F["badge"], fill=(255, 255, 255))
-    # scene strip
-    sh = 40 if big else 24
-    sy0 = y0 + 26
-    draw_scene(draw, (x0 + 8, sy0, x1 - 8, sy0 + sh), scene, accent, big=big)
-    # big number badge over scene (kept inside the strip + title gap)
-    if big:
-        draw.ellipse([x0 + 12, sy0 + 4, x0 + 42, sy0 + 34], fill=INK)
-        draw_text(draw, (x0 + 27, sy0 + 19), str(n), F["num"],
+def paint_card(pen, item, area, large):
+    num, place, field, tag, title, body, credit, status, motif = item
+    ax, ay, bx, by = area
+    pen.rectangle(area, fill=CARD, outline=(200, 192, 172))
+    hue = DARK if num % 3 == 1 else (TEAL if num % 3 == 2 else (128, 32, 32))
+    pill = STATUS_COLOR[status]
+    pill_w = pen.textlength(status, font=F["badge"]) + 10
+    head = f"{place} · {field}"
+    head_w = (bx - ax) - (pill_w + 20 if large else 16)
+    while pen.textlength(head, font=F["place"]) > head_w and len(head) > 4:
+        head = head[:-2] + "…"
+    put_text(pen, (ax + 8, ay + 7), head, F["place"], fill=hue)
+    if large:
+        pen.rounded_rectangle([bx - pill_w - 6, ay + 6, bx - 6, ay + 21], radius=4, fill=pill)
+        put_text(pen, (bx - pill_w - 1, ay + 8), status, F["badge"], fill=(255, 255, 255))
+    # scene strip below the header
+    strip_h = 40 if large else 24
+    strip_y = ay + 26
+    paint_scene(pen, (ax + 8, strip_y, bx - 8, strip_y + strip_h), motif, hue, large=large)
+    # round number badge over the scene
+    if large:
+        pen.ellipse([ax + 12, strip_y + 4, ax + 42, strip_y + 34], fill=INK)
+        put_text(pen, (ax + 27, strip_y + 19), str(num), F["num"],
                   fill=(255, 255, 255), anchor="mm")
     else:
-        draw.ellipse([x0 + 12, sy0 + 2, x0 + 40, sy0 + 30], fill=INK)
-        draw_text(draw, (x0 + 26, sy0 + 16), str(n), font(SERIF_B, 18),
+        pen.ellipse([ax + 12, strip_y + 2, ax + 40, strip_y + 30], fill=INK)
+        put_text(pen, (ax + 26, strip_y + 16), str(num), typeface(SERIF_B, 18),
                   fill=(255, 255, 255), anchor="mm")
-    # title (max 2 lines)
-    tf = F["title_big"] if big else F["title"]
-    tw = x1 - x0 - 16
-    lines = wrap(draw, title, tf, tw)[:2]
-    ty = sy0 + sh + 8
-    for ln in lines:
-        draw_text(draw, (x0 + 8, ty), ln, tf)
-        ty += 22 if big else 20
-    # body: big cards get as many lines as fit above the badge/source lines;
-    # small cards get one full-width line (the taller card keeps it clear
-    # of the status pill at the bottom right)
-    if big:
-        max_body = max(0, (y1 - 28 - ty) // 16)
-        blines = wrap(draw, body, F["body"], tw)
-        if len(blines) > max_body:
-            body_txt = fit_one_line(draw, body, F["body"], tw) if max_body <= 1 \
-                else " ".join(blines[:max_body])
-            blines = [body_txt] if max_body <= 1 else wrap(draw, body_txt, F["body"], tw)[:max_body]
+    # headline, at most two lines
+    title_fnt = F["title_big"] if large else F["title"]
+    title_w = bx - ax - 16
+    tlines = flow_text(pen, title, title_fnt, title_w)[:2]
+    yy = strip_y + strip_h + 8
+    for ln in tlines:
+        put_text(pen, (ax + 8, yy), ln, title_fnt)
+        yy += 22 if large else 20
+    # body: large cards take as many lines as fit above the tag/source rows;
+    # small cards take one full-width line (the taller card keeps it clear
+    # of the status pill at bottom right)
+    if large:
+        body_rows = max(0, (by - 28 - yy) // 16)
+        blist = flow_text(pen, body, F["body"], title_w)
+        if len(blist) > body_rows:
+            btxt = shrink_line(pen, body, F["body"], title_w) if body_rows <= 1 \
+                else " ".join(blist[:body_rows])
+            blist = [btxt] if body_rows <= 1 else flow_text(pen, btxt, F["body"], title_w)[:body_rows]
         else:
-            blines = blines[:max_body]
-        for ln in blines:
-            draw_text(draw, (x0 + 8, ty), ln, F["body"], fill=(60, 60, 58))
-            ty += 16
-        draw_text(draw, (x0 + 8, y1 - 24), badge_txt, F["badge"], fill=RED)
-        draw_text(draw, (x0 + 8, y1 - 12), src, F["src"], fill=GREY)
+            blist = blist[:body_rows]
+        for ln in blist:
+            put_text(pen, (ax + 8, yy), ln, F["body"], fill=(60, 60, 58))
+            yy += 16
+        put_text(pen, (ax + 8, by - 24), tag, F["badge"], fill=RED)
+        put_text(pen, (ax + 8, by - 12), credit, F["src"], fill=GREY)
     else:
-        bw = draw.textlength(status, font=F["badge"]) + 10
-        # 2-line titles put the body on the pill's row: keep the text
-        # clear of the pill; 1-line titles have the row to themselves
-        body_w = tw - bw - 10 if len(lines) == 2 else tw
-        line = fit_one_line(draw, body, F["body"], body_w)
-        draw_text(draw, (x0 + 8, ty), line, F["body"], fill=(60, 60, 58))
-        draw_text(draw, (x0 + 8, y1 - 12), src, F["src"], fill=GREY)
-        draw.rounded_rectangle([x1 - bw - 6, y1 - 24, x1 - 6, y1 - 10], radius=4,
+        pill_w = pen.textlength(status, font=F["badge"]) + 10
+        # two-line headlines put the body on the pill's row, so keep the
+        # text clear of the pill; one-line headlines leave the row free
+        free_w = title_w - pill_w - 10 if len(tlines) == 2 else title_w
+        line = shrink_line(pen, body, F["body"], free_w)
+        put_text(pen, (ax + 8, yy), line, F["body"], fill=(60, 60, 58))
+        put_text(pen, (ax + 8, by - 12), credit, F["src"], fill=GREY)
+        pen.rounded_rectangle([bx - pill_w - 6, by - 24, bx - 6, by - 10], radius=4,
                                fill=STATUS_COLOR[status])
-        draw_text(draw, (x1 - bw - 1, y1 - 22), status, F["badge"], fill=(255, 255, 255))
+        put_text(pen, (bx - pill_w - 1, by - 22), status, F["badge"], fill=(255, 255, 255))
 
 
 def main():
@@ -375,7 +375,7 @@ def main():
     # ---- masthead ----
     d.text((W // 2, 24), "T H E   W O R L D   I N   O N E   D A Y", font=F["brand"],
            fill=TEAL, anchor="ma")
-    d.text((W // 2, 54), "SATURDAY 28 NOVEMBER 2026", font=font(SERIF_B, 52), fill=INK, anchor="ma")
+    d.text((W // 2, 54), "SATURDAY 28 NOVEMBER 2026", font=typeface(SERIF_B, 52), fill=INK, anchor="ma")
     d.text((W // 2, 112),
            "Taiwan votes nuclear back  ·  Victoria landslide  ·  Palmeiras lift Libertadores",
            font=F["sub"], fill=(70, 70, 66), anchor="ma")
@@ -388,9 +388,9 @@ def main():
     y = 170
     for name, count, col in REGIONS:
         label = f"{name} {count}"
-        w = d.textlength(label, font=font(SANS_B, 11)) + 10
+        w = d.textlength(label, font=typeface(SANS_B, 11)) + 10
         d.rounded_rectangle([x, y, x + w, y + 19], radius=9, fill=col)
-        d.text((x + w / 2, y + 10), label, font=font(SANS_B, 11), fill=(255, 255, 255), anchor="mm")
+        d.text((x + w / 2, y + 10), label, font=typeface(SANS_B, 11), fill=(255, 255, 255), anchor="mm")
         x += w + 4
     assert x <= W - M, f"region chips overflow: {x}"
     # ---- UTC timeline ----
@@ -400,7 +400,7 @@ def main():
         cx = M + seg * i + seg / 2
         d.ellipse([cx - 4, 200, cx + 4, 208], fill=RED)
         d.text((cx, 212), t, font=F["tl_time"], fill=RED, anchor="ma")
-        lines = wrap(d, txt, F["tl_text"], seg - 8)
+        lines = flow_text(d, txt, F["tl_text"], seg - 8)
         ly = 226
         for ln in lines[:2]:
             d.text((cx, ly), ln, font=F["tl_text"], fill=(60, 60, 58), anchor="ma")
@@ -412,16 +412,16 @@ def main():
     row1_y, row1_h = 250, 164
     cw = (gx1 - gx0 - 2 * gap) // 3
     for i in range(3):
-        draw_card(d, MAIN[i], (gx0 + i * (cw + gap), row1_y,
-                               gx0 + i * (cw + gap) + cw, row1_y + row1_h), big=True)
+        paint_card(d, MAIN[i], (gx0 + i * (cw + gap), row1_y,
+                               gx0 + i * (cw + gap) + cw, row1_y + row1_h), large=True)
     # rows 2-3: 5 cards each, 136 tall (body line clears the status pill)
     cw5 = (gx1 - gx0 - 4 * gap) // 5
     for r in range(2):
         ry = 422 + r * 144
         for i in range(5):
             idx = 3 + r * 5 + i
-            draw_card(d, MAIN[idx], (gx0 + i * (cw5 + gap), ry,
-                                     gx0 + i * (cw5 + gap) + cw5, ry + 136), big=False)
+            paint_card(d, MAIN[idx], (gx0 + i * (cw5 + gap), ry,
+                                     gx0 + i * (cw5 + gap) + cw5, ry + 136), large=False)
     # ---- ALSO list ----
     ay = 706
     d.text((M, ay), "ALSO ON SATURDAY  —  27 MORE DATED BRIEFS", font=F["also_h"], fill=INK)
@@ -450,7 +450,7 @@ def main():
     seg6 = (W - 2 * M) / 6
     for i, (num, label) in enumerate(NUMBERS):
         cx = M + seg6 * i + seg6 / 2
-        d.text((cx, ny + 8), num, font=font(SANS_B, 15), fill=(255, 255, 255), anchor="ma")
+        d.text((cx, ny + 8), num, font=typeface(SANS_B, 15), fill=(255, 255, 255), anchor="ma")
         d.text((cx, ny + 22), label, font=F["stat_l"], fill=(220, 230, 225), anchor="ma")
     # ---- footer: DATE CHECK ----
     fy = 958
@@ -459,7 +459,7 @@ def main():
     ly = fy + 14
     for prefix, text in (("EXCLUDED — EARLIER: ", EXCLUDED_EARLIER),
                          ("NOT YET: ", EXCLUDED_FUTURE)):
-        for ln in wrap(d, prefix + text + ".", F["foot"], W - 2 * M):
+        for ln in flow_text(d, prefix + text + ".", F["foot"], W - 2 * M):
             d.text((M, ly), ln, font=F["foot"], fill=(60, 60, 58))
             ly += 12
     d.text((M, ly),
